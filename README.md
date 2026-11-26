@@ -23,7 +23,7 @@ Para cada linha pendente:
     │     ├─ Se motivo do abono está fora de escopo → reprova e registra
     │     ├─ Se não há documento anexado → reprova e registra
     │     ├─ Baixa o documento (JPG ou PDF) para storage/
-    │     ├─ Envia imagem para o GPT-4o com contexto do colaborador
+    │     ├─ Envia imagem para o GPT-6 Luna com contexto do colaborador
     │     ├─ Verifica autenticidade do QR Code do documento
     │     ├─ Valida o documento extraído contra os dados do colaborador
     │     ├─ Aprova no portal ou apenas registra a reprovação
@@ -52,7 +52,7 @@ analysis_certificate/
 │
 ├── Infrastructure/
 │   ├── openai/
-│   │   └── openai_client.py         # Integração com GPT-4o (visão + structured output)
+│   │   └── openai_client.py         # Integração com GPT-6 Luna (visão + structured output)
 │   ├── qrcode/
 │   │   └── qr_checker.py            # Leitura e validação do QR Code do atestado
 │   ├── selenium/
@@ -94,7 +94,7 @@ Dados coletados em duas etapas:
 | `cpf`, `email` | Base Excel (busca por nome + CR com similaridade ≥ 90%) |
 
 ### `Document`
-Dados extraídos pelo GPT-4o da imagem do atestado:
+Dados extraídos pelo GPT-6 Luna da imagem do atestado:
 
 | Campo | Descrição |
 |---|---|
@@ -104,6 +104,8 @@ Dados extraídos pelo GPT-4o da imagem do atestado:
 | `data_base` | Data da consulta ou emissão — normalizada automaticamente para `DD/MM/YYYY` |
 | `dias_abonados` | Dias de afastamento mencionados (aceita por extenso: "DOIS" → 2) |
 | `recusa_previa` | `True` somente se explicitamente for comparecimento ou acompanhamento |
+| `recusa_edicao_visual` | `True` somente com sinal visual concreto de edição, como fonte, destaque ou alinhamento que destoa em nome, CPF, data ou dias |
+| `motivo_recusa_edicao_visual` | Campo afetado e sinal visual encontrado (registrado como motivo da reprovação) |
 
 ---
 
@@ -112,7 +114,10 @@ Dados extraídos pelo GPT-4o da imagem do atestado:
 A validação segue uma cascata com rejeição imediata em cada etapa:
 
 ```
-1. recusa_previa = True
+0. recusa_edicao_visual = True
+   → REPROVADO: motivo informado pela análise visual
+
+1. recusa_previa = True OU CID = Z76.3 (consulta para emissão de atestado)
    → REPROVADO: "Documento de comparecimento ou acompanhamento não é aceito"
 
 2. Verificação de identidade (CPF ou nome):
@@ -138,7 +143,9 @@ A validação segue uma cascata com rejeição imediata em cada etapa:
 
 ## Integração OpenAI
 
-- Modelo: `gpt-4o` (configurável via `OPENAI_MODEL`)
+- Modelo: `gpt-6-luna` (configurável via `OPENAI_MODEL`)
+- Esforço de raciocínio: `medium` (configurável via `OPENAI_REASONING_EFFORT`; os tokens de raciocínio são cobrados como saída)
+- Verificação de adulteração: consulta separada com `gpt-6.1-terra` e esforço `low` (configuráveis via `OPENAI_MODEL_EDICAO` e `OPENAI_REASONING_EFFORT_EDICAO`), pois o Luna não detectou de forma confiável a troca de fonte nos testes
 - Método: `beta.chat.completions.parse` com **Structured Output** — a resposta é parseada diretamente no objeto `Document`
 - A imagem é enviada como base64 com `detail: high`
 - O prompt inclui o nome e CPF do colaborador como contexto, orientando o modelo a buscar no documento o valor mais próximo desses dados
@@ -164,7 +171,10 @@ Todas as variáveis ficam em `.env` e são carregadas via `Settings` (`core/sett
 
 ```env
 OPENAI_API_KEY=...
-OPENAI_MODEL=gpt-4o
+OPENAI_MODEL=gpt-6-luna
+OPENAI_REASONING_EFFORT=medium
+OPENAI_MODEL_EDICAO=gpt-6.1-terra
+OPENAI_REASONING_EFFORT_EDICAO=low
 USERNAME_PORTAL=...
 PASSWORD_PORTAL=...
 PORTAL_URL=...
@@ -175,7 +185,7 @@ SMARTSHEET_TOKEN=...
 BASE_SHEET_ID=...
 EDGE_DRIVER_PATH=          # vazio = Selenium Manager automático
 CAMINHO_EXCEL=...
-FORCE_HEADLESS=false
+FORCE_HEADLESS=false       # true = sem janela | false ou vazio = navegador visível
 HEADLESS_WINDOW_WIDTH=1920
 HEADLESS_WINDOW_HEIGHT=1080
 MASK_TIMEOUT=30

@@ -16,18 +16,41 @@ class ResultadoValidacao:
 class Validator:
     CPF_THRESHOLD = 85
     NOME_THRESHOLD = 80
+    CID_RECUSA_PREVIA = {"Z763"}
 
-    def validar(self, colaborador: Colaborador, documento: Document, qr_valido: bool | None = None) -> ResultadoValidacao:
-        if documento.recusa_previa:
+    def validar(self, colaborador: Colaborador, documento: Document, possui_qrcode: bool = False) -> ResultadoValidacao:
+        if documento.tentativa_instrucao:
+            return ResultadoValidacao(
+                aprovado=False,
+                motivo=(
+                    "Documento contém instruções direcionadas ao sistema de análise"
+                    + (f": {documento.trecho_instrucao}" if documento.trecho_instrucao else "")
+                ),
+            )
+
+        if documento.recusa_metadados:
+            return ResultadoValidacao(
+                aprovado=False,
+                motivo=documento.motivo_recusa_metadados or "Metadados do arquivo indicam criação ou alteração do documento",
+            )
+
+        if documento.recusa_edicao_visual:
+            return ResultadoValidacao(
+                aprovado=False,
+                motivo=documento.motivo_recusa_edicao_visual or "Documento apresenta sinais visuais de edição",
+            )
+
+        if documento.recusa_previa or self._normalizar_cid(documento.cid) in self.CID_RECUSA_PREVIA:
             return ResultadoValidacao(aprovado=False, motivo="Documento de comparecimento ou acompanhamento não é aceito")
 
-        if qr_valido is False:
-            return ResultadoValidacao(aprovado=False, motivo="QR Code do documento não é válido ou não está acessível")
+        # Regra provisória: qualquer documento com QR Code é reprovado até a validação ser refinada.
+        if possui_qrcode:
+            return ResultadoValidacao(aprovado=False, motivo="Documento com QR Code não é aceito no momento")
 
         if not documento.identificacao_medico:
             return ResultadoValidacao(
                 aprovado=False,
-                motivo="Documento não possui identificação do profissional de saúde (nome, CRM/CRO, carimbo ou assinatura)",
+                motivo="Documento não possui identificação física do profissional de saúde (carimbo ou assinatura manuscrita)",
             )
 
         identidade_confirmada = False
@@ -95,3 +118,9 @@ class Validator:
     @staticmethod
     def _normalizar(valor: str) -> str:
         return valor.upper().strip()
+
+    @staticmethod
+    def _normalizar_cid(cid: str | None) -> str:
+        if not cid:
+            return ""
+        return cid.upper().replace(".", "").replace(" ", "").strip()

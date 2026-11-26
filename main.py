@@ -31,6 +31,7 @@ def main():
     validator = Validator()
     smartsheet = SmartsheetClient()
     mes = date.today().month
+    mes = mes 
 
     try:
         scraper.login()
@@ -77,8 +78,14 @@ def main():
                     )
                     continue
 
-                documento = client.analyze_document(doc_path, colaborador)
-                qr_valido = qr_checker.verificar(doc_path)
+                try:
+                    metadados = FileUtils.extrair_metadados(doc_path)
+                except Exception:
+                    log.warning("Falha ao extrair metadados de %s", doc_path.name, exc_info=True)
+                    metadados = {}
+
+                documento = client.analyze_document(doc_path, colaborador, metadados)
+                possui_qrcode = qr_checker.possui_qrcode(doc_path)
                 print(f"  Título:        {documento.titulo_documento}")
                 print(f"  Nome doc:      {documento.nome}")
                 print(f"  CPF doc:       {documento.cpf}")
@@ -86,16 +93,20 @@ def main():
                 print(f"  Dias abonados: {documento.dias_abonados}")
                 print(f"  CID:           {documento.cid}")
                 print(f"  Recusa prévia: {documento.recusa_previa}")
-                print(f"  Identif. médico: {documento.identificacao_medico}")
-                print(f"  QR Code:       {'não encontrado' if qr_valido is None else ('válido' if qr_valido else 'inválido')}")
+                print(f"  Identif. médico: {documento.identificacao_medico} ({documento.marca_fisica_profissional or 'sem marca física'})")
+                print(f"  Conselho regional: {documento.conselho_regional}")
+                print(f"  Recusa metadados: {documento.recusa_metadados} ({documento.motivo_recusa_metadados or 'sem motivo'})")
+                print(f"  Recusa edição visual: {documento.recusa_edicao_visual} ({documento.motivo_recusa_edicao_visual or 'sem motivo'})")
+                print(f"  Tentativa de instrução: {documento.tentativa_instrucao} ({documento.trecho_instrucao or 'sem trecho'})")
+                print(f"  QR Code:       {'encontrado' if possui_qrcode else 'não encontrado'}")
 
-                resultado = validator.validar(colaborador, documento, qr_valido)
+                resultado = validator.validar(colaborador, documento, possui_qrcode)
                 print(f"  → {'Aprovado' if resultado.aprovado else 'Reprovado'}: {resultado.motivo}")
                 if resultado.observacao:
                     print(f"  ⚠ Observação: {resultado.observacao}")
 
                 if resultado.aprovado:
-                    scraper.aprovar_documento(documento.cid)
+                    scraper.aprovar_documento(documento.cid, colaborador.motivo_abono, documento.conselho_regional)
                 else:
                     pass
                     # scraper.fechar_modal()

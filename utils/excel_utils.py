@@ -34,11 +34,14 @@ class ExcelUtils:
 
         df = pd.read_excel(arquivos[0], dtype=str)
         df["Colaborador"] = df["Colaborador"].fillna("").str.strip()
-        df["JornadaData"] = (
-            pd.to_datetime(df["JornadaData"], errors="coerce")
-            .dt.strftime("%d/%m/%Y")
-            .fillna("")
-        )
+        datas = pd.to_datetime(df["JornadaData"], errors="coerce")
+
+        # Processa a partir da data mais antiga; linhas sem data válida ficam no fim.
+        ordem = datas.sort_values(kind="stable", na_position="last").index
+        df = df.loc[ordem].reset_index(drop=True)
+        datas = datas.loc[ordem].reset_index(drop=True)
+
+        df["JornadaData"] = datas.dt.strftime("%d/%m/%Y").fillna("")
         return df
 
     @classmethod

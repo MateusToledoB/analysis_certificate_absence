@@ -10,8 +10,12 @@ from core.settings import settings
 
 log = logging.getLogger(__name__)
 
+_PAUSA_TESTE_MOTIVO = 15
+
 
 class SeleniumUtils:
+    
+    MOTIVOS_LANCAR = ["ATESTADO ODONTOLÓGICO", "ATESTADO MÉDICO"]
 
     @staticmethod
     def login(driver) -> None:
@@ -177,3 +181,65 @@ class SeleniumUtils:
         finally:
             driver.implicitly_wait(10)
 
+    @staticmethod
+    def _avisar_alteracao_motivo(motivo_atual, novo_motivo) -> None:
+        # TESTE: pausa para acompanhar a alteração na tela. Remover depois de validar.
+        log.warning("=" * 70)
+        log.warning(">>>>>>>>>> ATENÇÃO: O MOTIVO DO ANALISTA SERÁ ALTERADO <<<<<<<<<<")
+        log.warning("DE: %r | PARA: %r", motivo_atual, novo_motivo)
+        log.warning("Pausando %d segundos antes de alterar...", _PAUSA_TESTE_MOTIVO)
+        log.warning("=" * 70)
+        time.sleep(_PAUSA_TESTE_MOTIVO)
+
+    @staticmethod
+    def validacao_motivo(driver, motivo_lancar, conselho_regional):
+        
+        if conselho_regional == None:
+            log.info("validacao_motivo: conselho regional não identificado — motivo mantido.")
+        else:
+            motivo_analista = WebDriverWait(driver, 10).until(
+                EC.visibility_of_element_located(
+                    (By.ID, "ComboBoxMotivoSolicitanteId-inputEl")
+                )
+            ).get_attribute("value")
+            log.info(
+                "validacao_motivo: conselho regional=%s | motivo lido em ComboBoxMotivoSolicitanteId=%r",
+                conselho_regional,
+                motivo_analista,
+            )
+
+            if conselho_regional == "medico" and motivo_analista != "ATESTADO MÉDICO":
+                SeleniumUtils._avisar_alteracao_motivo(motivo_analista, "ATESTADO MÉDICO")
+
+                WebDriverWait(driver, 1).until(
+                        EC.visibility_of_element_located(
+                            (By.XPATH, "//div[@id='ComboBoxMotivoAnalistaId-trigger-picker']")
+                        )
+                ).click()
+            
+            
+                WebDriverWait(driver, 1).until(
+                        EC.visibility_of_element_located(
+                            (By.XPATH, "//li[normalize-space()='ATESTADO MÉDICO']")
+                        )
+                ).click()
+                log.info("validacao_motivo: clique em 'ATESTADO MÉDICO' realizado.")
+
+            if conselho_regional == "odontologico" and motivo_analista != "ATESTADO ODONTOLÓGICO":
+                SeleniumUtils._avisar_alteracao_motivo(motivo_analista, "ATESTADO ODONTOLÓGICO")
+
+                WebDriverWait(driver, 1).until(
+                        EC.visibility_of_element_located(
+                            (By.XPATH, "//div[@id='ComboBoxMotivoAnalistaId-trigger-picker']")
+                        )
+                ).click()
+            
+            
+                WebDriverWait(driver, 1).until(
+                        EC.visibility_of_element_located(
+                            (By.XPATH, "//li[normalize-space()='ATESTADO ODONTOLÓGICO']")
+                        )
+                ).click()
+                log.info("validacao_motivo: clique em 'ATESTADO ODONTOLÓGICO' realizado.")
+
+   

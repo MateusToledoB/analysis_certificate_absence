@@ -16,11 +16,11 @@ class DriverFactory:
             shutil.rmtree(runtime_dir, ignore_errors=True)
 
     @staticmethod
-    def get_driver(headless=True):
+    def get_driver():
         DriverFactory._clean_runtime_cache()
 
         driver_path = settings.EDGE_DRIVER_PATH
-        effective_headless = settings.FORCE_HEADLESS or headless
+        headless = settings.FORCE_HEADLESS
 
         options = Options()
         options.use_chromium = True
@@ -59,7 +59,7 @@ class DriverFactory:
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-notifications")
 
-        if effective_headless:
+        if headless:
             options.add_argument("--headless=new")
             options.add_argument(
                 f"--window-size={settings.HEADLESS_WINDOW_WIDTH},{settings.HEADLESS_WINDOW_HEIGHT}"
@@ -79,7 +79,7 @@ class DriverFactory:
         )
 
         driver.implicitly_wait(10)
-        if not effective_headless:
+        if not headless:
             driver.maximize_window()
 
         return driver

@@ -16,7 +16,10 @@ class Settings:
 
     # OpenAI
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
-    OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-4o")
+    OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-6-luna")
+    OPENAI_REASONING_EFFORT: str = os.getenv("OPENAI_REASONING_EFFORT", "medium")
+    OPENAI_MODEL_EDICAO: str = os.getenv("OPENAI_MODEL_EDICAO", "gpt-6.1-terra")
+    OPENAI_REASONING_EFFORT_EDICAO: str = os.getenv("OPENAI_REASONING_EFFORT_EDICAO", "low")
 
     # Smartsheet
     SMARTSHEET_TOKEN: str = os.getenv("SMARTSHEET_TOKEN", "")

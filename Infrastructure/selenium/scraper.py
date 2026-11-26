@@ -121,11 +121,18 @@ class AtestadoScraper:
         except Exception as exc:
             print(f"Erro inesperado: {exc}")
 
-    def aprovar_documento(self, cid) -> bool:
+    def aprovar_documento(self, cid, motivo_lancar, conselho_regional) -> bool:
         try:
             self._wait.until(EC.visibility_of_element_located((By.ID, "wndMarcacoes")))
         except TimeoutException:
             log.warning("aprovar_documento: modal não está visível.")
+            return False
+
+        # Sem o motivo correto o documento não pode ser aprovado.
+        try:
+            SeleniumUtils.validacao_motivo(self._driver, motivo_lancar, conselho_regional)
+        except (TimeoutException, ElementClickInterceptedException) as exc:
+            log.warning("aprovar_documento: não foi possível ajustar o motivo: %s", exc)
             return False
 
         try:
